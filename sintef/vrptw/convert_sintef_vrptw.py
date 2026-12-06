@@ -66,32 +66,38 @@ FIXED_COST_YUAN = 100000
 
 STRATEGY_LUA = """\
 -- 由 sintef/vrptw/convert_sintef_vrptw.py 生成。
--- 只做 KNN 构造并快照：测试用例不依赖 ALNS 的随机迭代，求解快且可复现。
 function solve()
-    construct_knn({ neighbor_count = 8 })
+    construct_knn({ neighbor_count = 20 })
+    local_search({ improvement = "best", knn_neighbor_count = 0})
     alns({ worker_count = 4,
-           max_iter = 1000,
+           max_iter = 2000,
            max_sub_iter = 20,
            max_unimproved_iter = 500,
            print_operator_statistics = true,
+           max_running_time_sec = 1200,
            max_stagnate_iter = 5,
-           operator_weight_update_interval_iter = 5,
-           ruin_operator_params = { { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.0001, select_load_max_rate = 0.01 } },
-                                    { code = "RuinRandomRemovalLoad", params = { select_load_min_rate = 0.01, select_load_max_rate = 0.25 } },
-                                    { code = "RuinRandomRemovalOrder", params = { select_order_min_rate = 0.0001, select_order_max_rate = 0.1 } },
-                                    { code = "RuinRandomRemovalOrder", params = { select_order_min_rate = 0.1, select_order_max_rate = 0.3 } },
-                                    { code = "RuinWorstRemovalOrder", params = { select_order_min_rate = 0.0001, select_order_max_rate = 0.1 } },
-                                    { code = "RuinWorstRemovalOrder", params = { select_order_min_rate = 0.1, select_order_max_rate = 0.3 } }
+           operator_weight_update_interval_iter = 10,
+           ruin_operator_params = {
+                                    { code = "RuinRandomRemovalLoad", params = { min_rate = 0.01, max_rate = 0.01, shaw_max_rate = 0.2 } },
+                                    { code = "RuinRandomRemovalOrder", params = { min_rate = 0.0001, select_order_max_rate = 0.1, shaw_max_rate = 0.3 } },
+                                    { code = "RuinRandomRemovalOrder", params = { min_rate = 0.0001, select_order_max_rate = 0.3 } },
+                                    { code = "RuinWorstRemovalOrder", params = { min_rate = 0.0001, max_rate = 0.1, shaw_max_rate = 0.2 } },
+                                    { code = "RuinWorstRemovalOrder", params = { min_rate = 0.0001, max_rate = 0.3 } },
+                                    { code = "RuinRandomSegmentRemoval", params = { min_rate = 0.0001, max_rate = 0.3 } },
+                                    { code = "RuinRandomSegmentRemoval", params = { min_rate = 0.0001, max_rate = 0.1, shaw_max_rate = 0.2 } },
            },
            repair_operator_params = {
                { code = "RepairGreedy" },
                { code = "RepairGreedy", params = { top_rate = 0.0001 } },
                { code = "RepairRegretK" },
                { code = "RepairRegretK", params = { regret_k = 3 } },
+               { code = "RepairRegretK", params = { regret_k = 5 } },
+               { code = "RepairNoiseGreedy", params = { noise_strength = 0.3 } },
            },
            local_search = {
-               max_evaluated = 300,
-               improvement = "first",
+               max_evaluated = 0,
+               improvement = "best",
+               knn_neighbor_count = 0,
            }
     })
 
@@ -393,6 +399,7 @@ def _write_config(root: Path, instance: Instance) -> None:
                 "strategy_file: Strategy.lua",
                 "load_unload_policy: FILO",
                 "hard_constr_precheck: true",
+                "global_seed: 37",
                 "soft_constraints:",
                 "  - code: Distance",
                 "    params: {dist_factor: 0.001}",
